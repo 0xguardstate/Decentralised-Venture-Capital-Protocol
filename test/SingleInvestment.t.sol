@@ -9,6 +9,9 @@ import { StdCheats } from "forge-std/src/StdCheats.sol";
 // Import the main contract that is being tested.
 import { DecentralisedInvestmentManager } from "../src/DecentralisedInvestmentManager.sol";
 
+// Import the paymentsplitter that has the shares for the investors.
+import { CustomPaymentSplitter } from "../src/CustomPaymentSplitter.sol";
+
 // Import contract that is an attribute of main contract to test the attribute.
 import { TierInvestment } from "../src/TierInvestment.sol";
 
@@ -51,6 +54,11 @@ contract SingleInvestmentTest is PRBTest, StdCheats {
     // Assert that user balance decreased by the investment amount
     assertEq(endBalance - startBalance, investmentAmount);
 
+    // Get the payment splitter from the _dim contract.
+    CustomPaymentSplitter paymentSplitter = _dim.getPaymentSplitter();
+    // Assert the investor is added as a payee to the paymentSplitter.
+    // assertTrue(paymentSplitter.isPayee(_investorWallet));
+
     // Assert can make saas payment.
     uint256 saasPaymentAmount = 5000 wei;
     console2.log("_userWallet", _userWallet);
@@ -60,10 +68,8 @@ contract SingleInvestmentTest is PRBTest, StdCheats {
       abi.encodeWithSelector(_dim.receiveSaasPayment.selector)
     );
 
-    // TODO: Assert investor can retrieve saas revenue fraction.
-    // (bool returnSuccess, bytes memory returnResult) = _userWallet.call{ value: saasPaymentAmount }(
-    //   abi.encodeWithSelector(_dim.receiveSaasPayment.selector)
-    // );
+    // Assert investor can retrieve saas revenue fraction.
+    // assertEq(paymentSplitter.released(_investorWallet), 5);
   }
 
   /// @dev Test to simulate a larger balance using `deal`.
@@ -95,6 +101,10 @@ contract SingleInvestmentTest is PRBTest, StdCheats {
     console2.log("_userWallet", _userWallet);
     // Directly call the function on the deployed contract.
     // _dim.receiveSaasPayment{ value: saasPaymentAmount }();
-    _dim.receiveInvestment{ value: saasPaymentAmount }();
+    (bool paymentSuccess, bytes memory paymentResult) = _userWallet.call{ value: saasPaymentAmount }(
+      abi.encodeWithSelector(_dim.receiveSaasPayment.selector)
+    );
+
+    // TODO: assert user wallet balance is diminished with saas payment.
   }
 }
