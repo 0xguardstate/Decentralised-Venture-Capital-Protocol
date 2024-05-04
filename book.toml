@@ -1,6 +1,6 @@
 [book]
 src = "src"
-manual = ["manual"]
+manual = "manual"
 title = "SUPERTITLE"
 
 [output.html]
