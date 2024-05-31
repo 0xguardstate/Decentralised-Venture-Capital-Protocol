@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity >=0.8.25 <0.9.0;
-
+import "@openzeppelin/contracts/utils/Strings.sol";
 import "forge-std/src/Vm.sol" as vm;
 import { PRBTest } from "@prb/test/src/PRBTest.sol";
 import { StdCheats } from "forge-std/src/StdCheats.sol";
@@ -44,10 +44,16 @@ contract FuzzTriggerReturnAll is PRBTest, StdCheats, IFuzzTriggerReturnAll {
   address internal _projectLead;
   TestInitialisationHelper private _testInitialisationHelper;
   Helper private _helper;
+  uint256 private _validInitialisationCounter;
+  uint256 private _validInvestmentCounter;
+  uint256 private _testRunsCounter;
 
   function setUp() public virtual override {
     _helper = new Helper();
     _testInitialisationHelper = new TestInitialisationHelper();
+    _validInitialisationCounter = 0;
+    _validInvestmentCounter = 0;
+    _testRunsCounter = 0;
   }
 
   /**
@@ -74,9 +80,12 @@ contract FuzzTriggerReturnAll is PRBTest, StdCheats, IFuzzTriggerReturnAll {
       randNrOfInvestmentTiers: randNrOfInvestmentTiers
     });
     investmentTarget = (investmentTarget % sameNrOfCeilings[sameNrOfCeilings.length - 1]) + 1;
-    //projectLead = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
-    if (
-      _testInitialisationHelper.canInitialiseRandomDim({
+
+    projectLead = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
+
+    ++_testRunsCounter;
+    (bool hasInitialisedRandomDim, DecentralisedInvestmentManager someDim) = _testInitialisationHelper
+      .initialiseRandomDim({
         projectLead: projectLead,
         projectLeadFracNumerator: projectLeadFracNumerator,
         projectLeadFracDenominator: projectLeadFracDenominator,
@@ -84,32 +93,21 @@ contract FuzzTriggerReturnAll is PRBTest, StdCheats, IFuzzTriggerReturnAll {
         investmentTarget: investmentTarget,
         ceilings: sameNrOfCeilings,
         multiples: multiples
-      })
-    ) {
-      projectLead = 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266;
-
-      InitialiseDim initDim = new InitialiseDim({
-        ceilings: sameNrOfCeilings,
-        multiples: multiples,
-        investmentTarget: investmentTarget,
-        projectLeadFracNumerator: projectLeadFracNumerator,
-        projectLeadFracDenominator: projectLeadFracDenominator,
-        projectLead: projectLead,
-        raisePeriod: raisePeriod
       });
-      DecentralisedInvestmentManager dim = initDim.getDim();
-
+    if (hasInitialisedRandomDim) {
+      ++_validInitialisationCounter;
       // Generate a non-random investor wallet address and make an investment.
       address payable firstInvestorWallet = payable(address(uint160(uint256(keccak256(bytes("1"))))));
       if (
         _testInitialisationHelper.safelyInvest({
-          dim: dim,
+          dim: someDim,
           someInvestmentAmount: firstInvestmentAmount,
           someInvestorWallet: firstInvestorWallet
         })
       ) {
+        ++_validInvestmentCounter;
         _followUpTriggerReturnAll({
-          dim: dim,
+          dim: someDim,
           projectLead: projectLead,
           firstInvestmentAmount: firstInvestmentAmount,
           investmentTarget: investmentTarget,
@@ -117,12 +115,17 @@ contract FuzzTriggerReturnAll is PRBTest, StdCheats, IFuzzTriggerReturnAll {
           raisePeriod: raisePeriod,
           maxTierCeiling: sameNrOfCeilings[sameNrOfCeilings.length - 1]
         });
-      } else {
-        emit Log("Could not make investment.");
       }
-    } else {
-      emit Log("Could not initialise dim.");
     }
+
+    emit Log("_validInitialisationCounter=");
+    emit Log(Strings.toString(_validInitialisationCounter));
+
+    emit Log("_validInvestmentCounter=");
+    emit Log(Strings.toString(_validInvestmentCounter));
+
+    emit Log("_testRunsCounter=");
+    emit Log(Strings.toString(_testRunsCounter));
   }
 
   function _followUpTriggerReturnAll(
